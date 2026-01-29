@@ -1,0 +1,33 @@
+name: Windows-Direct-VPS-Tailscale
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Enable Remote Desktop
+        run: |
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp' -Name "UserAuthentication" -Value 1
+        shell: powershell
+
+      - name: Set Admin Password
+        run: net user runneradmin Password123!
+        shell: cmd
+
+      - name: Install and Connect Tailscale
+        run: |
+          Invoke-WebRequest https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe -OutFile tailscale.exe
+          Start-Process ./tailscale.exe -ArgumentList "/quiet" -Wait
+          & "C:\Program Files\Tailscale\tailscale.exe" up --auth="${{ secrets.TAILSCALE_KEY }}"
+        shell: powershell
+
+      - name: Get Tailscale IP
+        run: |
+          & "C:\Program Files\Tailscale\tailscale.exe" ip -4
+        shell: powershell
+
+      - name: Keep Alive
+        run: Start-Sleep -Seconds 21600
+        shell: powershell
